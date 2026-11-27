@@ -2,19 +2,19 @@
   {
     "modelo": "Baseline ingenuo (tasa trailing)",
     "accuracy": 0.6667,
-    "auc": 0.539,
-    "brier": 0.2317
+    "auc": 0.537,
+    "brier": 0.2322
   },
   {
     "modelo": "Regresion logistica",
     "accuracy": 0.6908,
-    "auc": 0.5845,
+    "auc": 0.5861,
     "brier": 0.2096
   },
   {
     "modelo": "Gradient Boosting",
-    "accuracy": 0.6931,
-    "auc": 0.5603,
-    "brier": 0.2122
+    "accuracy": 0.6862,
+    "auc": 0.5664,
+    "brier": 0.2125
   }
 ]
