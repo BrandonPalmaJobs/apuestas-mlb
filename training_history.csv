@@ -33,3 +33,4 @@ timestamp,n_rows,modelo_1er_inning,brier_1er_inning,brier_1er_inning_baseline,mo
 2026-11-20T18:12:19,4349,Regresion logistica,0.2103,0.2323,Regresion lineal,1.4237,1.4601,Regresion lineal,1.8667,1.9288
 2026-11-23T21:31:16,4349,Regresion logistica,0.2096,0.2317,Regresion lineal,1.4166,1.4513,Regresion lineal,1.8684,1.9291
 2026-11-27T19:06:01,4349,Regresion logistica,0.2096,0.2322,Regresion lineal,1.4196,1.4576,Regresion lineal,1.864,1.9277
+2026-11-30T22:43:10,4349,Regresion logistica,0.2087,0.2301,Regresion lineal,1.4265,1.4635,Regresion lineal,1.8736,1.9395
