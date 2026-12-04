@@ -1246,9 +1246,22 @@ def get_weather_forecast(lat, lon, game_date, hour=19):
         "start_date": game_date,
         "end_date": game_date,
     }
-    r = requests.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=15)
-    r.raise_for_status()
-    data = r.json()
+    # El clima es un dato de apoyo: si Open-Meteo no responde (ya paso un
+    # timeout en CI), el reporte sigue sin clima en vez de tronar completo.
+    data = None
+    for attempt in range(3):
+        try:
+            r = requests.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=15)
+            r.raise_for_status()
+            data = r.json()
+            break
+        except (requests.exceptions.RequestException, ValueError) as e:
+            if attempt < 2:
+                time.sleep(2 * (attempt + 1))
+            else:
+                print(f"[aviso] No se pudo obtener el clima de Open-Meteo: {e}", file=sys.stderr)
+    if data is None:
+        return None
     hourly = data.get("hourly", {})
     times = hourly.get("time", [])
     target = f"{game_date}T{hour:02d}:00"
