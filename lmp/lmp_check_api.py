@@ -38,6 +38,13 @@ def main():
 
     print(f"Temporada {m.season_label(season)} (season={season}, sportId={m.SPORT_ID})\n")
 
+    raw = m.get_json("/teams", {"sportId": m.SPORT_ID, "season": season, "hydrate": "league"})
+    print("Todos los equipos de ligas invernales (id | nombre | liga):")
+    for t in raw.get("teams", []):
+        lg = t.get("league") or {}
+        print(f"   {t['id']} | {t['name']} | {lg.get('id')} {lg.get('name')} | lmp={m._is_lmp_team(t)}")
+    print()
+
     try:
         teams = m.get_teams(season)
         ok(f"{len(teams)} equipos de la LMP: " + ", ".join(t["name"] for t in teams))
