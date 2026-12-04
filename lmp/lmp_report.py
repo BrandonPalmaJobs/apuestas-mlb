@@ -64,11 +64,12 @@ BASE = "https://statsapi.mlb.com/api/v1"
 # (sportId=17), junto con la LVBP (Venezuela), LIDOM (Rep. Dominicana) y la
 # LBPRC (Puerto Rico). get_teams() filtra solo a los equipos de la LMP.
 SPORT_ID = 17
+LMP_LEAGUE_ID = 132  # "Liga Mexicana del Pacifico" en la API (verificado dic 2026)
 
 # Palabras clave para reconocer a los equipos de la LMP si la API no trae el
 # nombre de la liga como se espera (respaldo del filtro por liga).
 LMP_TEAM_KEYWORDS = (
-    "charros", "jalisco", "aguilas", "águilas", "mexicali", "jaguares", "nayarit",
+    "charros", "jalisco", "aguilas de mexicali", "jaguares", "nayarit",
     "venados", "mazatlan", "mazatlán", "naranjeros", "hermosillo", "caneros", "cañeros",
     "mochis", "yaquis", "obregon", "obregón", "algodoneros", "guasave", "tomateros",
     "culiacan", "culiacán", "mayos", "navojoa", "tucson", "monclova", "sultanes",
@@ -165,11 +166,19 @@ def get_json(path, params=None, retries=3):
 
 
 def _is_lmp_team(t):
-    league = (t.get("league") or {}).get("name", "").lower()
-    if "mexican" in league or "pacific" in league or "pacífico" in league:
-        return True
-    text = " ".join(str(t.get(k, "")) for k in ("name", "teamName", "locationName", "shortName")).lower()
-    return any(k in text for k in LMP_TEAM_KEYWORDS)
+    """Equipo de la LMP = liga 132 ("Liga Mexicana del Pacifico") en la API.
+    Ojo: sportId=17 tambien trae Serie del Caribe, LIDOM, LVBP, Puerto Rico,
+    Australia y la Liga de Otoño de Arizona, y algunos equipos de la Serie del
+    Caribe usan como ciudad la sede mexicana, asi que NO se filtra por ciudad
+    cuando la API si trae la liga. Las palabras clave solo se usan si la API
+    no trae la liga del equipo."""
+    league = t.get("league") or {}
+    if league.get("id") is not None or league.get("name"):
+        name = _strip_accents((league.get("name") or "").lower())
+        return league.get("id") == LMP_LEAGUE_ID or "mexicana del pacifico" in name \
+            or "mexican pacific" in name
+    text = _strip_accents(" ".join(str(t.get(k, "")) for k in ("name", "teamName")).lower())
+    return any(_strip_accents(k) in text for k in LMP_TEAM_KEYWORDS)
 
 
 def get_teams(season=None):
