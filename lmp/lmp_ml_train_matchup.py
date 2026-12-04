@@ -54,7 +54,7 @@ class ConstantBaselineClassifier:
         return np.column_stack([1 - p, p])
 
 
-ConstantBaselineClassifier.__module__ = "ml_train_matchup"
+ConstantBaselineClassifier.__module__ = "lmp_ml_train_matchup"
 
 
 def build_matchup_dataset(df):

@@ -74,8 +74,8 @@ class NaiveBaselineClassifier:
 # Fuerza el modulo "real" (ml_train), aunque este script se corra como
 # __main__ - si no, joblib.load() desde otro script (mlb_first_inning_report.py,
 # ml_predict.py) no encuentra la clase y truena con AttributeError.
-NaiveBaselineRegressor.__module__ = "ml_train"
-NaiveBaselineClassifier.__module__ = "ml_train"
+NaiveBaselineRegressor.__module__ = "lmp_ml_train"
+NaiveBaselineClassifier.__module__ = "lmp_ml_train"
 
 
 def time_split(df, test_frac=0.2):
