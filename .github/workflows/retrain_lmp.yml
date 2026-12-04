@@ -1,0 +1,49 @@
+name: Reentrenar modelos LMP
+
+# Igual que retrain.yml (MLB), pero para el sistema de la Liga Mexicana del
+# Pacifico que vive en lmp/. Solo corre en los meses de temporada de la LMP
+# (octubre a febrero); fuera de temporada no hay juegos nuevos que aprender.
+# lmp_retrain_pipeline.py se auto-frena si el ultimo reentrenamiento fue
+# hace menos de 3 dias, asi que en la practica reentrena cada ~3 dias.
+#
+# Disparar a mano: pestana "Actions" -> "Reentrenar modelos LMP" -> "Run workflow".
+on:
+  schedule:
+    - cron: "0 10 * 10-12,1-2 *"  # 10:00 UTC (~04:00 hora de Mexico), oct-feb
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  reentrenar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: lmp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Reentrenar (evalua + recolecta 4 temporadas + clima + entrena los 8 modelos)
+        run: python lmp_retrain_pipeline.py
+
+      - name: Guardar modelos y datos actualizados en el repo
+        run: |
+          git config user.name "LMP Apuestas Bot"
+          git config user.email "lmp-apuestas-bot@users.noreply.github.com"
+          # predictions_log.csv no se sube desde aqui por la misma razon que
+          # en retrain.yml: la app de Streamlit tambien lo escribe.
+          git checkout -- predictions_log.csv 2>/dev/null || true
+          # Solo archivos dentro de lmp/ (working-directory), nunca los de MLB.
+          git add -A -- . ':!predictions_log.csv'
+          git diff --cached --quiet || git commit -m "Reentrenamiento automatico LMP (GitHub Actions) $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push

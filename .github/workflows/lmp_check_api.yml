@@ -1,0 +1,36 @@
+name: Revisar datos LMP en la API
+
+# Revisa que la MLB Stats API siga trayendo lo que necesita el sistema de la
+# LMP (equipos, juegos terminados, linescore, box score, jugada por jugada,
+# game log de pitchers, coordenadas del estadio). Corre en cada cambio a lmp/
+# y se puede disparar a mano. No escribe nada en el repo.
+on:
+  push:
+    paths:
+      - "lmp/**"
+      - ".github/workflows/lmp_check_api.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: lmp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install requests
+      - name: Temporada actual
+        run: python lmp_check_api.py
+      - name: Temporada anterior
+        run: |
+          Y=$(date +%Y); M=$((10#$(date +%m)))
+          if [ "$M" -ge 8 ]; then PREV=$((Y - 1)); else PREV=$((Y - 2)); fi
+          python lmp_check_api.py --season "$PREV"
