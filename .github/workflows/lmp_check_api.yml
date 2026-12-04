@@ -36,5 +36,3 @@ jobs:
           python lmp_check_api.py --season "$PREV"
       - name: Reporte de prueba (Tomateros vs Naranjeros)
         run: python lmp_report.py "Tomateros" "Naranjeros"
-      - name: TEMP recoleccion de prueba (1 equipo, temporada anterior)
-        run: python lmp_ml_data.py --seasons 2025 --teams "Tomateros de Culiacan" --out /tmp/lmp_test.csv && python -c "import pandas as pd; d=pd.read_csv('/tmp/lmp_test.csv'); print(d.shape); print(d.isna().mean().round(2).to_string())"
