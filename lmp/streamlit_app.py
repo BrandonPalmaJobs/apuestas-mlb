@@ -212,6 +212,40 @@ def _over_prob_from_sum(runs_home, runs_away, model_path, model_name, threshold)
     return prob_over, total_pred
 
 
+def projected_scoreline(rep, rival_rep, innings_after_5=4):
+    """Marcador proyectado COHERENTE para la ofensiva de `rep`, por tramos.
+
+    Las carreras que anota un equipo en las entradas 1-3 y 1-5 son las que
+    PERMITE el pitcheo rival en esas entradas, asi que salen de los modelos
+    ML del abridor RIVAL (no del abridor propio). El juego completo se arma
+    encima de eso: carreras 1-5 (modelo ML) + entradas 6-9 estimadas con la
+    ERA del bullpen rival (ERA x 4/9). Asi el juego completo nunca puede
+    salir menor que las entradas 1-5.
+
+    Si no hay prediccion ML de 1-5 se usa la formula de 'ofensiva proyectada'
+    (carreras recientes x indice de pitcheo rival), sin garantia de coherencia."""
+    rival_p = (rival_rep or {}).get("pitcher") or {}
+    r13 = (rival_p.get("ml_prediction_1to3") or {}).get("runs")
+    r15 = (rival_p.get("ml_prediction_1to5") or {}).get("runs")
+    op = rep.get("ofensiva_proyectada") or {}
+    bullpen_era = op.get("bullpen_era_rival")
+    full, metodo = None, None
+    if r15 is not None and bullpen_era is not None:
+        try:
+            full = r15 + float(bullpen_era) * innings_after_5 / 9
+            metodo = "ML 1-5 + bullpen rival (ERA x 4/9)"
+        except (TypeError, ValueError):
+            full = None
+    if full is None and op.get("carreras_proyectadas") is not None:
+        full = op["carreras_proyectadas"]
+        metodo = "formula (carreras recientes x indice de pitcheo rival)"
+        if r15 is not None:
+            full = max(full, r15)
+    if r13 is not None and r15 is not None:
+        r15 = max(r15, r13)
+    return {"1to3": r13, "1to5": r15, "full": full, "metodo": metodo}
+
+
 def compute_picks(report_a, report_b, is_home_a):
     """Junta las predicciones YA calculadas de 0-carreras-1er-inning por
     pitcher con las de los modelos conjuntos (favorito y total 1er inning,
@@ -495,13 +529,15 @@ def render_pitcher_card(rep, rival_name, whip_threshold):
     if mlp3 and mlp3.get("runs") is not None:
         baseline3 = feats.get("runs_1to3_trailing_avg")
         delta3 = f"{mlp3['runs']-baseline3:+.2f} vs. baseline" if baseline3 is not None else None
-        st.metric("Carreras permitidas — entradas 1-3", f"{mlp3['runs']:.2f}", delta=delta3, help=ml_conf)
+        st.metric(f"Carreras que permite {p['name']} — entradas 1-3", f"{mlp3['runs']:.2f}", delta=delta3,
+                  help=f"Son carreras que anotaria {rival_name}. " + (ml_conf or ""))
 
     mlp5 = p.get("ml_prediction_1to5")
     if mlp5 and mlp5.get("runs") is not None:
         baseline5 = feats.get("runs_1to5_trailing_avg")
         delta5 = f"{mlp5['runs']-baseline5:+.2f} vs. baseline" if baseline5 is not None else None
-        st.metric("Carreras permitidas — entradas 1-5", f"{mlp5['runs']:.2f}", delta=delta5, help=ml_conf)
+        st.metric(f"Carreras que permite {p['name']} — entradas 1-5", f"{mlp5['runs']:.2f}", delta=delta5,
+                  help=f"Son carreras que anotaria {rival_name}. " + (ml_conf or ""))
 
     with st.expander(f"Splits detallados vs. rivales con AVG similar a {rival_name}"):
         sas = p["similar_avg_splits"]
@@ -517,6 +553,28 @@ def render_pitcher_card(rep, rival_name, whip_threshold):
             })
         st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
 
+
+def render_marcador_proyectado(a, b):
+    st.markdown("### 🔢 Marcador proyectado")
+    rows = []
+    proj = {}
+    for rep, rival in ((a, b), (b, a)):
+        sc = projected_scoreline(rep, rival)
+        proj[rep["team_name"]] = sc
+        rows.append({
+            "Equipo": rep["team_name"],
+            "Entradas 1-3": round(sc["1to3"], 2) if sc["1to3"] is not None else None,
+            "Entradas 1-5": round(sc["1to5"], 2) if sc["1to5"] is not None else None,
+            "Juego completo": round(sc["full"], 2) if sc["full"] is not None else None,
+        })
+    if all(r["Juego completo"] is None and r["Entradas 1-5"] is None for r in rows):
+        st.caption("N/D (faltan los abridores o los modelos entrenados).")
+        return
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    metodos = {sc["metodo"] for sc in proj.values() if sc["metodo"]}
+    st.caption("Carreras que ANOTA cada equipo. Entradas 1-3 y 1-5 salen del modelo ML del abridor "
+               "rival; el juego completo es 1-5 + entradas 6-9 con la ERA del bullpen rival"
+               + (f" (metodo usado: {', '.join(sorted(metodos))})." if metodos else "."))
 
 def render_ofensiva_proyectada(rep, rival_pitcher_name):
     st.markdown(f"**{rep['team_name']}**")
@@ -641,6 +699,9 @@ def render_report(matchup, report_a, report_b, weather, whip_threshold, injuries
                 if "AVG vs. rival hoy" in df.columns:
                     st.caption("'vs. rival hoy' = contra la mano (zurdo/derecho) del abridor rival de este juego. "
                                "'ult. 5' = ultimos 5 juegos jugados, sin importar rival (forma reciente).")
+
+    st.divider()
+    render_marcador_proyectado(a, b)
 
     st.divider()
     col1, col2 = st.columns(2)

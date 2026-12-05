@@ -1094,6 +1094,7 @@ def build_team_report(team_id, team_name, pitcher_id, pitcher_name, season,
         if ofensiva_proyectada:
             ofensiva_proyectada["bullpen_n_relievers"] = opp_bullpen_stats.get("n_relievers")
             ofensiva_proyectada["carreras_recientes_base"] = avg_runs_full
+            ofensiva_proyectada["bullpen_era_rival"] = opp_bullpen_stats.get("era")
 
         head_to_head = head_to_head_history(team_id, opponent_pitcher_id, [season, season - 1])
         opp_bullpen_workload = bullpen_recent_workload(opponent_team_id, days=3)
