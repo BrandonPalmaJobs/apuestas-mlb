@@ -1,3 +1,4 @@
 timestamp,n_rows,modelo_1er_inning,brier_1er_inning,brier_1er_inning_baseline,modelo_1to3,mae_1to3,mae_1to3_baseline,modelo_1to5,mae_1to5,mae_1to5_baseline
 2026-12-04T06:08:29,1614,Regresion logistica,0.2344,0.2993,Regresion lineal,1.6605,1.7582,Regresion lineal,2.0184,2.1932
 2026-12-07T23:54:56,1640,Regresion logistica,0.2364,0.2994,Regresion lineal,1.6761,1.7725,Regresion lineal,2.0762,2.2412
+2026-12-11T03:23:56,1657,Regresion logistica,0.2381,0.2983,Regresion lineal,1.6867,1.7885,Gradient Boosting,2.0783,2.2539
