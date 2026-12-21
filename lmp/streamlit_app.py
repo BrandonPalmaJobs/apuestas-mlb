@@ -359,10 +359,21 @@ def build_full_report(equipo_a, equipo_b, season, pitcher_a_override, pitcher_b_
         if ump_name:
             umpire_info = {"name": ump_name, "tendency": m.get_umpire_tendency(ump_name)}
 
+    # La API casi nunca trae los abridores probables de la LMP: si falta
+    # alguno, se estima por rotacion y se avisa claramente en el reporte.
+    game_date_for_rotation = matchup_info["date"] if matchup_info else None
     if pid_a is None:
-        pid_a, pname_a = m.find_last_rotation_starter(team_a["id"])
+        pid_a, pname_a, rest_a = m.estimate_next_starter(team_a["id"], game_date_for_rotation)
+        if pid_a:
+            pitcher_override_msgs.append(
+                f"⚠️ La liga no ha publicado el abridor de {team_a['name']}. ESTIMADO por rotacion: "
+                f"{pname_a} ({rest_a} dias de descanso). Si sabes quien abre, usa 'Forzar abridor'.")
     if pid_b is None:
-        pid_b, pname_b = m.find_last_rotation_starter(team_b["id"])
+        pid_b, pname_b, rest_b = m.estimate_next_starter(team_b["id"], game_date_for_rotation)
+        if pid_b:
+            pitcher_override_msgs.append(
+                f"⚠️ La liga no ha publicado el abridor de {team_b['name']}. ESTIMADO por rotacion: "
+                f"{pname_b} ({rest_b} dias de descanso). Si sabes quien abre, usa 'Forzar abridor'.")
 
     if pitcher_a_override:
         pid_a, pname_a = m.resolve_pitcher_on_team(team_a["id"], pitcher_a_override)

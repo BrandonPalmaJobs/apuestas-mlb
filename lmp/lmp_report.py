@@ -272,33 +272,67 @@ def find_matchup_game(team_a_id, team_b_id, days_ahead=10):
     return None
 
 
-def find_last_rotation_starter(team_id):
-    """Respaldo: si no hay juego programado entre ambos equipos, usa el ultimo
-    abridor que aparecio en el roster activo del equipo."""
-    today = date.today()
-    start = (today - timedelta(days=14)).isoformat()
-    end = today.isoformat()
-    data = get_json(
-        "/schedule",
-        {"sportId": SPORT_ID, "teamId": team_id, "startDate": start, "endDate": end},
-    )
-    games = []
-    for d in data.get("dates", []):
-        for g in d["games"]:
-            if g["status"]["detailedState"] == "Final":
-                games.append((d["date"], g["gamePk"]))
-    games.sort(reverse=True)
+def _recent_team_starts(team_id, days=21, today=None):
+    """Aperturas del equipo en los ultimos `days` dias: lista de
+    (fecha, pitcher_id, nombre), de la mas vieja a la mas reciente."""
+    today = today or date.today()
+    data = get_json("/schedule", {"sportId": SPORT_ID, "teamId": team_id,
+                                  "startDate": (today - timedelta(days=days)).isoformat(),
+                                  "endDate": today.isoformat()})
+    games = sorted((d["date"], g["gamePk"]) for d in data.get("dates", []) for g in d["games"]
+                   if g["status"]["detailedState"] == "Final")
+    starts = []
     for gdate, gamePk in games:
         box = get_json(f"/game/{gamePk}/boxscore")
         for side in ("away", "home"):
             team_box = box["teams"][side]
-            if team_box["team"]["id"] == team_id:
-                pitchers = team_box.get("pitchers", [])
-                if pitchers:
-                    pid = pitchers[0]
-                    name = box["teams"][side]["players"][f"ID{pid}"]["person"]["fullName"]
-                    return pid, name
-    return None, None
+            if team_box["team"]["id"] == team_id and team_box.get("pitchers"):
+                pid = team_box["pitchers"][0]
+                name = team_box["players"].get(f"ID{pid}", {}).get("person", {}).get("fullName", str(pid))
+                starts.append((gdate, pid, name))
+    return starts
+
+
+def estimate_next_starter(team_id, game_date=None, min_rest_days=4, rotation_size=6):
+    """La API de MLB casi nunca publica los abridores probables de la LMP
+    (salen como TBD), asi que se ESTIMA quien abre siguiendo la rotacion:
+    de los ultimos `rotation_size` abridores distintos del equipo, el que
+    lleva mas dias sin abrir y ya tiene al menos `min_rest_days` de
+    descanso para la fecha del juego. Es una estimacion, no un dato oficial:
+    si ya sabes quien abre, fuerzalo con 'Forzar abridor'.
+
+    Regresa (pitcher_id, nombre, dias_de_descanso) o (None, None, None)."""
+    gd = date.fromisoformat(game_date) if isinstance(game_date, str) else (game_date or date.today())
+    starts = _recent_team_starts(team_id, today=min(gd, date.today()))
+    if not starts:
+        return None, None, None
+    last_start = {}
+    for gdate, pid, name in starts:
+        last_start[pid] = (gdate, name)
+    rotation = []
+    for gdate, pid, name in reversed(starts):
+        if pid not in rotation:
+            rotation.append(pid)
+        if len(rotation) >= rotation_size:
+            break
+    candidates = []
+    for pid in rotation:
+        gdate, name = last_start[pid]
+        rest = (gd - date.fromisoformat(gdate)).days
+        if rest >= min_rest_days:
+            candidates.append((rest, pid, name))
+    if not candidates:
+        return None, None, None
+    rest, pid, name = max(candidates)
+    return pid, name, rest
+
+
+def find_last_rotation_starter(team_id, game_date=None):
+    """Compatibilidad: antes regresaba al ULTIMO abridor del equipo (el que
+    acaba de lanzar y casi seguro NO abre el siguiente juego). Ahora estima
+    el siguiente abridor de la rotacion (ver estimate_next_starter)."""
+    pid, name, _ = estimate_next_starter(team_id, game_date)
+    return pid, name
 
 
 def get_last_n_starts(pitcher_id, season, n=10):
@@ -1844,10 +1878,18 @@ def main():
         if ump_name:
             umpire_info = {"name": ump_name, "tendency": get_umpire_tendency(ump_name)}
 
-    if pid_a is None:
-        pid_a, pname_a = find_last_rotation_starter(team_a["id"])
-    if pid_b is None:
-        pid_b, pname_b = find_last_rotation_starter(team_b["id"])
+    game_date_for_rotation = matchup_info["date"] if matchup_info else None
+    for label, team, cur in (("A", team_a, (pid_a, pname_a)), ("B", team_b, (pid_b, pname_b))):
+        if cur[0] is not None:
+            continue
+        epid, ename, erest = estimate_next_starter(team["id"], game_date_for_rotation)
+        if label == "A":
+            pid_a, pname_a = epid, ename
+        else:
+            pid_b, pname_b = epid, ename
+        if epid:
+            print(f"[aviso] La API no publico el abridor probable de {team['name']}. ESTIMADO por "
+                  f"rotacion: {ename} ({erest} dias de descanso). Si sabes quien abre, usa --pitcher-{label.lower()}.")
 
     if args.pitcher_a:
         pid_a, pname_a = resolve_pitcher_on_team(team_a["id"], args.pitcher_a)
