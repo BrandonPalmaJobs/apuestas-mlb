@@ -124,6 +124,23 @@ def main():
         fail(f"Estadio: {e}")
         problems += 1
 
+    # Abridores probables publicados por la liga (lmp.mx). No cuenta como
+    # problema si no hay: fuera de temporada o temprano en el dia es normal.
+    from datetime import date as _date, timedelta as _td
+    for k in range(3):
+        dd = (_date.today() + _td(days=k)).isoformat()
+        probs = m.get_lmp_probables(dd)
+        if probs:
+            team_names = {t["id"]: t["name"] for t in teams}
+            ok(f"lmp.mx {dd}: " + ", ".join(f"{team_names.get(tid, tid)}={v[1]} (mlbid {v[0]})"
+                                            for tid, v in probs.items()))
+            tid = next(iter(probs))
+            pid, name = m._lmp_probable_for(tid, probs)
+            print(f"        ejemplo resuelto: {team_names.get(tid, tid)} -> {name} (id {pid})")
+            break
+    else:
+        print("[aviso] lmp.mx no publico abridores probables para hoy ni los 2 dias siguientes")
+
     print("\nResultado:", "todo bien" if problems == 0 else f"{problems} problema(s), revisa arriba")
     return 0 if problems == 0 else 1
 
