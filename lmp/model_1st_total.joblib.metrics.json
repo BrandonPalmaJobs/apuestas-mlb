@@ -1,20 +1,20 @@
 [
   {
     "modelo": "Baseline constante (tasa historica)",
-    "accuracy": 0.44,
+    "accuracy": 0.4231,
     "auc": 0.5,
-    "brier": 0.314
+    "brier": 0.317
   },
   {
     "modelo": "Regresion logistica",
-    "accuracy": 0.56,
-    "auc": 0.4805,
-    "brier": 0.3332
+    "accuracy": 0.5385,
+    "auc": 0.503,
+    "brier": 0.3325
   },
   {
     "modelo": "Gradient Boosting",
-    "accuracy": 0.64,
-    "auc": 0.6234,
-    "brier": 0.2662
+    "accuracy": 0.6538,
+    "auc": 0.6364,
+    "brier": 0.2736
   }
 ]
