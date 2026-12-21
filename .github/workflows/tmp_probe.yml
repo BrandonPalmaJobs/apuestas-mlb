@@ -25,11 +25,13 @@ jobs:
               except Exception as e:
                   print("==", u, "ERR", e); continue
               print("==", u, "->", final, len(s))
+              if u.endswith("/"):
+                  for m in re.finditer(r"<script[^>]*>", s): print("  tag:", m.group(0)[:200])
               for m in re.finditer(r"(?i)(abridor|probable|lanzador)[^<]{0,100}", s): print("  txt:", m.group(0)[:120])
-              for m in re.finditer(r"""(?:src|href)=["']([^"']+\.js[^"']*)""", s):
+              for m in re.finditer(r"""(?:src|href)=["']([^"']+\.m?js(?:\?[^"']*)?)["']""", s):
                   js = m.group(1)
-                  if js.startswith("/"): js = "https://www.lmp.mx" + js
-                  if js in seen or "lmp" not in js: continue
+                  if not js.startswith("http"): js = "https://www.lmp.mx/" + js.lstrip("/")
+                  if js in seen: continue
                   seen.add(js)
                   try:
                       _, j = get(js)
