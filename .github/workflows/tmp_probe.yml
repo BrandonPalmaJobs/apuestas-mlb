@@ -9,38 +9,21 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Leer lmp.mx
+      - name: Leer main.js de lmp.mx
         run: |
           python3 - <<'PY'
           import re, urllib.request
           def get(u):
-              req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+              req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.lmp.mx", "Referer": "https://www.lmp.mx/"})
               with urllib.request.urlopen(req, timeout=30) as r:
-                  return r.geturl(), r.read().decode("utf-8", "replace")
-          seen = set()
-          pages = ["https://www.lmp.mx/", "https://www.lmp.mx/calendario", "https://www.lmp.mx/juegos", "https://www.lmp.mx/resultados"]
-          for u in pages:
-              try:
-                  final, s = get(u)
-              except Exception as e:
-                  print("==", u, "ERR", e); continue
-              print("==", u, "->", final, len(s))
-              if u.endswith("/"):
-                  for m in re.finditer(r"<script[^>]*>", s): print("  tag:", m.group(0)[:200])
-              for m in re.finditer(r"(?i)(abridor|probable|lanzador)[^<]{0,100}", s): print("  txt:", m.group(0)[:120])
-              for m in re.finditer(r"""(?:src|href)=["']([^"']+\.m?js(?:\?[^"']*)?)["']""", s):
-                  js = m.group(1)
-                  if not js.startswith("http"): js = "https://www.lmp.mx/" + js.lstrip("/")
-                  if js in seen: continue
-                  seen.add(js)
-                  try:
-                      _, j = get(js)
-                  except Exception as e:
-                      print("  js ERR", js, e); continue
-                  urls = set(re.findall(r"""https?://[A-Za-z0-9.\-]+(?:/[A-Za-z0-9_\-./{}$]*)?""", j))
-                  paths = set(re.findall(r"""["'`](/api[^"'`\s]{0,80})""", j))
-                  hits = [x for x in urls if any(k in x.lower() for k in ("api", "stats", "data", "game", "juego"))]
-                  print("  js", js, len(j), "| abridor:", "abridor" in j.lower(), "| probable:", "probable" in j.lower())
-                  for x in sorted(hits)[:30]: print("    url:", x)
-                  for x in sorted(paths)[:30]: print("    path:", x)
+                  return r.read().decode("utf-8", "replace")
+          j = get("https://www.lmp.mx/main.f527b6661f0afb03.js")
+          for kw in ("probable", "abridor", "api.lmp.mx"):
+              for m in list(re.finditer(kw, j, re.I))[:12]:
+                  print(f"--[{kw}]", j[max(0, m.start()-220):m.end()+220].replace("\n", " "))
+          eps = sorted(set(re.findall(r"""[`"'](?:\$\{[^}]{1,40}\})?/?([a-z][a-zA-Z0-9_\-]{2,40}/[a-zA-Z0-9_\-/{}$.]{0,60})[`"']""", j)))
+          print("== endpoints candidatos")
+          for e in eps:
+              if any(k in e.lower() for k in ("game", "juego", "calend", "schedule", "pitch", "lanz", "match", "preview", "previa", "roster", "stat")):
+                  print("  ", e)
           PY
