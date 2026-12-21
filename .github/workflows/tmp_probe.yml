@@ -18,12 +18,6 @@ jobs:
               with urllib.request.urlopen(req, timeout=30) as r:
                   return r.read().decode("utf-8", "replace")
           j = get("https://www.lmp.mx/main.f527b6661f0afb03.js")
-          for kw in ("probable", "abridor", "api.lmp.mx"):
-              for m in list(re.finditer(kw, j, re.I))[:12]:
-                  print(f"--[{kw}]", j[max(0, m.start()-220):m.end()+220].replace("\n", " "))
-          eps = sorted(set(re.findall(r"""[`"'](?:\$\{[^}]{1,40}\})?/?([a-z][a-zA-Z0-9_\-]{2,40}/[a-zA-Z0-9_\-/{}$.]{0,60})[`"']""", j)))
-          print("== endpoints candidatos")
-          for e in eps:
-              if any(k in e.lower() for k in ("game", "juego", "calend", "schedule", "pitch", "lanz", "match", "preview", "previa", "roster", "stat")):
-                  print("  ", e)
+          for m in list(re.finditer(r"\.api\s*\+|\.api\}|N\.api|apiUrl", j))[:40]:
+              print("--", j[max(0, m.start()-60):m.end()+160].replace("\n", " "))
           PY
