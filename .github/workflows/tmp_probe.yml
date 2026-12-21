@@ -17,7 +17,23 @@ jobs:
               req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.lmp.mx", "Referer": "https://www.lmp.mx/"})
               with urllib.request.urlopen(req, timeout=30) as r:
                   return r.read().decode("utf-8", "replace")
-          j = get("https://www.lmp.mx/main.f527b6661f0afb03.js")
-          for m in list(re.finditer(r"\.api\s*\+|\.api\}|N\.api|apiUrl", j))[:40]:
-              print("--", j[max(0, m.start()-60):m.end()+160].replace("\n", " "))
+          import json, datetime
+          t = datetime.date.today()
+          for u in [f"https://api.lmp.mx/3.0.0/scoreboard?date={t}&days_next=2&days_prev=1",
+                    f"https://api.lmp.mx/3.0.0/scoreboard/{t:%Y/%m/%d}"]:
+              try:
+                  d = json.loads(get(u))
+              except Exception as e:
+                  print("==", u, "ERR", e); continue
+              print("==", u, "keys:", list(d.keys()))
+              resp = d.get("response")
+              print("   type:", type(resp).__name__, str(resp)[:300])
+              games = resp if isinstance(resp, list) else [g for v in (resp or {}).values() if isinstance(v, list) for g in v]
+              for g in games[:12]:
+                  if not isinstance(g, dict): continue
+                  print("  game keys:", sorted(g.keys())[:60]) if g is games[0] else None
+                  ap, hp = g.get("awayProbablePitcher"), g.get("homeProbablePitcher")
+                  print("  ", g.get("gameDate") or g.get("date"), g.get("gameTime"), g.get("gameId") or g.get("id"), "|",
+                        (g.get("linescore") or {}).get("awayTeam", {}).get("abbr"), "@", (g.get("linescore") or {}).get("homeTeam", {}).get("abbr"), "|",
+                        json.dumps(ap, ensure_ascii=False)[:200], "||", json.dumps(hp, ensure_ascii=False)[:200])
           PY
