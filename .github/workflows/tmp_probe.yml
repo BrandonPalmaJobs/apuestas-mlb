@@ -1,0 +1,44 @@
+name: TMP probe abridores lmp.mx
+# Temporal y de solo lectura: busca de donde saca lmp.mx los abridores probables.
+on:
+  push:
+    branches: [claude/tmp-probe-lmp-mx]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leer lmp.mx
+        run: |
+          python3 - <<'PY'
+          import re, urllib.request
+          def get(u):
+              req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return r.geturl(), r.read().decode("utf-8", "replace")
+          seen = set()
+          pages = ["https://www.lmp.mx/", "https://www.lmp.mx/calendario", "https://www.lmp.mx/juegos", "https://www.lmp.mx/resultados"]
+          for u in pages:
+              try:
+                  final, s = get(u)
+              except Exception as e:
+                  print("==", u, "ERR", e); continue
+              print("==", u, "->", final, len(s))
+              for m in re.finditer(r"(?i)(abridor|probable|lanzador)[^<]{0,100}", s): print("  txt:", m.group(0)[:120])
+              for m in re.finditer(r"""(?:src|href)=["']([^"']+\.js[^"']*)""", s):
+                  js = m.group(1)
+                  if js.startswith("/"): js = "https://www.lmp.mx" + js
+                  if js in seen or "lmp" not in js: continue
+                  seen.add(js)
+                  try:
+                      _, j = get(js)
+                  except Exception as e:
+                      print("  js ERR", js, e); continue
+                  urls = set(re.findall(r"""https?://[A-Za-z0-9.\-]+(?:/[A-Za-z0-9_\-./{}$]*)?""", j))
+                  paths = set(re.findall(r"""["'`](/api[^"'`\s]{0,80})""", j))
+                  hits = [x for x in urls if any(k in x.lower() for k in ("api", "stats", "data", "game", "juego"))]
+                  print("  js", js, len(j), "| abridor:", "abridor" in j.lower(), "| probable:", "probable" in j.lower())
+                  for x in sorted(hits)[:30]: print("    url:", x)
+                  for x in sorted(paths)[:30]: print("    path:", x)
+          PY
