@@ -230,7 +230,7 @@ def resolve_pitcher_on_team(team_id, name_query):
     casas de apuestas ya tienen confirmado (la API de MLB a veces se tarda
     horas en actualizarse)."""
     q = _strip_accents(name_query.strip().lower()).replace(".", " ")
-    data = get_json(f"/teams/{team_id}/roster", {"rosterType": "active"})
+    data = get_roster(team_id, current_season(), kinds=("active", "fullSeason", "fullRoster"))
     candidates = [p for p in data.get("roster", []) if p["position"]["abbreviation"] == "P"]
     norm = lambda p: _strip_accents(p["person"]["fullName"].lower())
     for p in candidates:
