@@ -29,6 +29,33 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+def _reload_if_changed(*module_names):
+    """Streamlit vuelve a correr este archivo en cada interaccion, pero los
+    modulos que importa (el reporte, ml_data, etc.) se quedan en memoria con
+    la version de cuando arranco la app. Despues de una actualizacion del
+    repo eso daba errores como "module has no attribute ..." (este archivo
+    ya era nuevo y el modulo seguia viejo). Aqui se recarga cada modulo si
+    su archivo cambio desde que se cargo (o si nunca se marco, una sola vez),
+    en orden de dependencias. Va ANTES de los imports para que estos tomen
+    la version nueva."""
+    import importlib
+    changed = False
+    for name in module_names:
+        mod = sys.modules.get(name)
+        if mod is None or not getattr(mod, "__file__", None):
+            continue
+        try:
+            mtime = os.path.getmtime(mod.__file__)
+        except OSError:
+            continue
+        if changed or getattr(mod, "_loaded_mtime", None) != mtime:
+            mod = importlib.reload(mod)
+            changed = True
+        mod._loaded_mtime = mtime
+
+
+_reload_if_changed("mlb_first_inning_report", "ml_data", "ml_predict", "ml_track", "umpire_data")
+
 import git_sync
 import mlb_first_inning_report as m
 import ml_track

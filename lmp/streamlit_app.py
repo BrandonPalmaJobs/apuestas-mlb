@@ -36,6 +36,33 @@ if APP_DIR not in sys.path:
 # trabaja siempre desde esta carpeta.
 os.chdir(APP_DIR)
 
+def _reload_if_changed(*module_names):
+    """Streamlit vuelve a correr este archivo en cada interaccion, pero los
+    modulos que importa (el reporte, ml_data, etc.) se quedan en memoria con
+    la version de cuando arranco la app. Despues de una actualizacion del
+    repo eso daba errores como "module has no attribute ..." (este archivo
+    ya era nuevo y el modulo seguia viejo). Aqui se recarga cada modulo si
+    su archivo cambio desde que se cargo (o si nunca se marco, una sola vez),
+    en orden de dependencias. Va ANTES de los imports para que estos tomen
+    la version nueva."""
+    import importlib
+    changed = False
+    for name in module_names:
+        mod = sys.modules.get(name)
+        if mod is None or not getattr(mod, "__file__", None):
+            continue
+        try:
+            mtime = os.path.getmtime(mod.__file__)
+        except OSError:
+            continue
+        if changed or getattr(mod, "_loaded_mtime", None) != mtime:
+            mod = importlib.reload(mod)
+            changed = True
+        mod._loaded_mtime = mtime
+
+
+_reload_if_changed("lmp_report", "lmp_ml_data", "lmp_ml_predict", "lmp_ml_track")
+
 import git_sync
 import lmp_report as m
 import lmp_ml_track as ml_track
