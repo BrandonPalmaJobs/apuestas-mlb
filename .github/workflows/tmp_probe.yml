@@ -19,21 +19,8 @@ jobs:
                   return r.read().decode("utf-8", "replace")
           import json, datetime
           t = datetime.date.today()
-          for u in [f"https://api.lmp.mx/3.0.0/scoreboard?date={t}&days_next=2&days_prev=1",
-                    f"https://api.lmp.mx/3.0.0/scoreboard/{t:%Y/%m/%d}"]:
-              try:
-                  d = json.loads(get(u))
-              except Exception as e:
-                  print("==", u, "ERR", e); continue
-              print("==", u, "keys:", list(d.keys()))
-              resp = d.get("response")
-              print("   type:", type(resp).__name__, str(resp)[:300])
-              games = resp if isinstance(resp, list) else [g for v in (resp or {}).values() if isinstance(v, list) for g in v]
-              for g in games[:12]:
-                  if not isinstance(g, dict): continue
-                  print("  game keys:", sorted(g.keys())[:60]) if g is games[0] else None
-                  ap, hp = g.get("awayProbablePitcher"), g.get("homeProbablePitcher")
-                  print("  ", g.get("gameDate") or g.get("date"), g.get("gameTime"), g.get("gameId") or g.get("id"), "|",
-                        (g.get("linescore") or {}).get("awayTeam", {}).get("abbr"), "@", (g.get("linescore") or {}).get("homeTeam", {}).get("abbr"), "|",
-                        json.dumps(ap, ensure_ascii=False)[:200], "||", json.dumps(hp, ensure_ascii=False)[:200])
+          d = json.loads(get(f"https://api.lmp.mx/3.0.0/scoreboard/{t:%Y/%m/%d}"))
+          for g in d["response"][:3]:
+              print(json.dumps({k: g.get(k) for k in ("id","gameDate","gameStatus","awayTeam","awayTeamId","awayTeamShort","homeTeam","homeTeamId","homeTeamShort","gamedayLink","mlbGameId","gamePk","awayProbablePitcher","awayProbablePitcherMlbid","homeProbablePitcher","homeProbablePitcherMlbid")}, ensure_ascii=False))
+              print("   otras llaves:", [k for k in g.keys() if any(x in k.lower() for x in ("mlb","pk","venue","stadium"))])
           PY
