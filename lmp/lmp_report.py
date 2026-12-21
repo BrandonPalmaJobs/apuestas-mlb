@@ -229,16 +229,61 @@ def resolve_pitcher_on_team(team_id, name_query):
     reporta la API de MLB todavia no refleja un cambio de rotacion que las
     casas de apuestas ya tienen confirmado (la API de MLB a veces se tarda
     horas en actualizarse)."""
-    q = name_query.strip().lower()
+    q = _strip_accents(name_query.strip().lower()).replace(".", " ")
     data = get_json(f"/teams/{team_id}/roster", {"rosterType": "active"})
     candidates = [p for p in data.get("roster", []) if p["position"]["abbreviation"] == "P"]
+    norm = lambda p: _strip_accents(p["person"]["fullName"].lower())
     for p in candidates:
-        if q == p["person"]["fullName"].lower():
+        if q == norm(p):
             return p["person"]["id"], p["person"]["fullName"]
     for p in candidates:
-        if q in p["person"]["fullName"].lower():
+        if q in norm(p):
             return p["person"]["id"], p["person"]["fullName"]
     raise ValueError(f"No encontre un pitcher en el roster activo que coincida con '{name_query}'")
+
+
+LMP_API = "https://api.lmp.mx/3.0.0"
+
+
+def get_lmp_probables(game_date):
+    """Abridores probables que publica la propia liga (los mismos que salen en
+    lmp.mx como "Abridor Probable"). La MLB Stats API casi nunca los trae
+    para la LMP. Los ids de equipo de esta API son los mismos de MLB, y cada
+    abridor trae su id de MLB (a veces viene vacio, entonces se busca por
+    nombre en el roster). Regresa {team_id: (pitcher_mlbid o None, nombre)}.
+    Si la API de la liga falla, regresa {} y se sigue con el respaldo."""
+    try:
+        y, mth, d = str(game_date).split("-")
+        r = requests.get(f"{LMP_API}/scoreboard/{y}/{mth}/{d}", timeout=15,
+                         headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.lmp.mx"})
+        r.raise_for_status()
+        games = r.json().get("response") or []
+    except Exception as e:
+        print(f"[aviso] No se pudieron leer los abridores de lmp.mx: {e}", file=sys.stderr)
+        return {}
+    out = {}
+    for g in games if isinstance(games, list) else []:
+        for side in ("away", "home"):
+            tid, name = g.get(f"{side}TeamId"), (g.get(f"{side}ProbablePitcher") or "").strip()
+            if tid and name:
+                out[int(tid)] = (g.get(f"{side}ProbablePitcherMlbid"), name)
+    return out
+
+
+def _lmp_probable_for(team_id, probables):
+    pid, name = probables.get(team_id, (None, None))
+    if not name:
+        return None, None
+    if pid:
+        return int(pid), name
+    try:
+        return resolve_pitcher_on_team(team_id, name)
+    except Exception:
+        # Nombres con acentos o abreviados: probar solo con el apellido.
+        try:
+            return resolve_pitcher_on_team(team_id, _strip_accents(name.split()[-1]))
+        except Exception:
+            return None, name
 
 
 def find_matchup_game(team_a_id, team_b_id, days_ahead=10):
@@ -268,6 +313,15 @@ def find_matchup_game(team_a_id, team_b_id, days_ahead=10):
                 team = g["teams"][side]
                 pp = team.get("probablePitcher")
                 info["pitchers"][team["team"]["id"]] = (pp["id"], pp["fullName"]) if pp else (None, None)
+            info["pitcher_source"] = {tid: "api" for tid, v in info["pitchers"].items() if v[0]}
+            missing = [tid for tid, v in info["pitchers"].items() if v[0] is None]
+            if missing:
+                probables = get_lmp_probables(d["date"])
+                for tid in missing:
+                    pid, name = _lmp_probable_for(tid, probables)
+                    if pid:
+                        info["pitchers"][tid] = (pid, name)
+                        info["pitcher_source"][tid] = "lmp.mx"
             return info
     return None
 
@@ -1866,6 +1920,9 @@ def main():
     if matchup_info:
         pid_a, pname_a = matchup_info["pitchers"].get(team_a["id"], (None, None))
         pid_b, pname_b = matchup_info["pitchers"].get(team_b["id"], (None, None))
+        for t in (team_a, team_b):
+            if matchup_info.get("pitcher_source", {}).get(t["id"]) == "lmp.mx":
+                print(f"[info] Abridor de {t['name']} tomado de lmp.mx (la API de MLB no lo trae).")
         venue = get_venue_details(matchup_info["venue_id"])
         weather = get_weather_forecast(venue["lat"], venue["lon"], matchup_info["date"])
         matchup = {"date": matchup_info["date"], "venue": venue}

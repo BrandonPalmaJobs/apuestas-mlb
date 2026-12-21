@@ -348,6 +348,9 @@ def build_full_report(equipo_a, equipo_b, season, pitcher_a_override, pitcher_b_
     if matchup_info:
         pid_a, pname_a = matchup_info["pitchers"].get(team_a["id"], (None, None))
         pid_b, pname_b = matchup_info["pitchers"].get(team_b["id"], (None, None))
+        for t in (team_a, team_b):
+            if matchup_info.get("pitcher_source", {}).get(t["id"]) == "lmp.mx":
+                pitcher_override_msgs.append(f"Abridor de {t['name']} tomado de lmp.mx (la API de MLB no lo trae).")
         venue = m.get_venue_details(matchup_info["venue_id"])
         weather = m.get_weather_forecast(venue["lat"], venue["lon"], matchup_info["date"])
         matchup = {"date": matchup_info["date"], "venue": venue}
