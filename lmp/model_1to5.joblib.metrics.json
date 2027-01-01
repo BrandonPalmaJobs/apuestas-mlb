@@ -1,17 +1,17 @@
 [
   {
     "modelo": "Baseline ingenuo (promedio trailing)",
-    "mae": 2.2537,
-    "rmse": 2.9707
+    "mae": 2.2225,
+    "rmse": 2.9339
   },
   {
     "modelo": "Regresion lineal",
-    "mae": 2.0734,
-    "rmse": 2.7353
+    "mae": 2.0265,
+    "rmse": 2.7047
   },
   {
     "modelo": "Gradient Boosting",
-    "mae": 2.0569,
-    "rmse": 2.7677
+    "mae": 1.9976,
+    "rmse": 2.6833
   }
 ]
